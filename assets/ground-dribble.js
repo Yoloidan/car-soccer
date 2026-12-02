@@ -12,6 +12,18 @@
 //   - killZ is -1000 (below the ground) so driving on the flat pitch
 //     never counts as falling, unlike Coastal Rings (killZ 80, high pads).
 //
+// Ball ground rules (the drop hazard): the pitch LOOKS solid everywhere,
+// and the car drives on it everywhere, but the BALL only has ground
+// under it in two places — the starting platform and the checkpoint pads
+// at each goal line. Everywhere else the ground tiles are car-only
+// (ballCollision: false), so a ball dropped past the start platform
+// falls straight through the floor, drops below killZ (-1000), and the
+// game respawns it at the current checkpoint (falls +1), exactly as it
+// handles any ball falling out. The checkpoint pads are at least as wide
+// as their gate, so the ball can sit and be dribbled there to finish
+// the stage. The car is unaffected: it still collides with the whole
+// pitch, walls, posts and cones.
+//
 // Coordinates are map coordinates: x/y are the ground plane, z is up.
 // Ball radius in these units is 91.75, so ball spawns sit at z = 92 and
 // goal boxes run z 0..450. The game converts z-up to its own y-up when
@@ -117,7 +129,7 @@ export function createGroundDribble() {
         version: 1,
         name: "Ground Dribble",
         author: "Car Soccer",
-        description: "Ten ground stages: dribble the ball through every gate. No flying, no rings — keep it on the floor.",
+        description: "Ten ground stages: dribble the ball through every gate. No flying, no rings — keep it on the floor. Drop the ball off a pad and it falls through the floor.",
         skyColor: 0x6fa8dc,
         killZ: -1000,
         meshes,
@@ -136,26 +148,43 @@ export function createGroundDribble() {
         ],
     };
 
-    const add = (mesh, material, pos, yaw, scale, collision) => {
+    // add() takes an optional ballCollision flag (default true). The
+    // engine passes it to addCustomInstance: collision:true +
+    // ballCollision:false means the car still collides with the
+    // instance but the ball passes straight through it.
+    const add = (mesh, material, pos, yaw, scale, collision, ballCollision = true) => {
         const quat = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), yaw);
         map.instances.push({
             mesh,
             material,
             matrix: new Matrix4().compose(new Vector3(pos[0], pos[1], pos[2]), quat, new Vector3(scale[0], scale[1], scale[2])).toArray(),
             collision: !!collision,
+            ballCollision: !!ballCollision,
         });
     };
-    const box = (material, pos, yaw, scale, collision) => add(BOX, material, pos, yaw, scale, collision);
+    const box = (material, pos, yaw, scale, collision, ballCollision = true) => add(BOX, material, pos, yaw, scale, collision, ballCollision);
 
     // --- flat ground: tiled boxes whose top is exactly z = 0 ---
     // (The map validator caps any single instance's scale at 10000, so
     // the 68000 x 16000 pitch is built from 7 x 2 tiles.)
+    // The tiles are CAR-ONLY ground (ballCollision: false): they look
+    // solid and the car drives on them, but the ball falls straight
+    // through. Ball-solid ground is only the start platform and the
+    // checkpoint pads added below.
     const TILE_X = 68000 / 7, TILE_Y = 8000;
     for (let i = 0; i < 7; i++) {
         for (let j = 0; j < 2; j++) {
-            box(0, [-4000 + TILE_X * (i + 0.5), -8000 + TILE_Y * (j + 0.5), -50], 0, [TILE_X, TILE_Y, 100], true);
+            box(0, [-4000 + TILE_X * (i + 0.5), -8000 + TILE_Y * (j + 0.5), -50], 0, [TILE_X, TILE_Y, 100], true, false);
         }
     }
+
+    // --- starting platform: ball-solid ground around kick-off ---
+    // x -2000..2000, y -2000..2000 (4000 x 4000), top 4 units proud of
+    // the pitch (centre z -48, height 104) so it reads as a pad and
+    // never z-fights the ground tiles or the visual start pad (top z 2).
+    // The ball spawns at (700, 0) well inside it, and it is the only
+    // ball-solid ground before the first checkpoint pad at x 6000.
+    box(6, [WAYPOINTS[0].x, WAYPOINTS[0].y, -48], 0, [4000, 4000, 104], true, true);
 
     // --- boundary walls so the ball stays in play (also tiled to <= 10000) ---
     for (let j = 0; j < 2; j++) {
@@ -191,6 +220,18 @@ export function createGroundDribble() {
             const py = b.y + across.y * side * (b.gate / 2);
             box(finish ? 5 : 3, [px, py, 300], 0, [160, 160, 600], true);
         }
+
+        // checkpoint pad: the ONLY ball-solid ground at this goal line
+        // (excluding the start platform). Centred on the goal, oriented
+        // along the direction of travel: 2000 long (±1000, so the stage's
+        // ball spawn 700 ahead of the line and the goal box ±350 both sit
+        // well inside it) and gate + 800 wide across (400 of margin past
+        // each end of the goal line). Top 4 units proud of the pitch
+        // (centre z -48, height 104) so it never z-fights the ground
+        // tiles (top z 0) or the goal-line strip (top z 2). The ball can
+        // sit and be dribbled here; anywhere else past the start platform
+        // it falls through the floor.
+        box(1, [b.x, b.y, -48], d.yaw, [2000, b.gate + 800, 104], true, true);
 
         // slalom cones on the tighter legs (stages 5-9): three cones,
         // alternating sides of the centre line, ball bounces off them
