@@ -1,0 +1,1 @@
+import"./persisted-sODZFpJB.js";import"./main-C-oNKXJ9.js";import"./generatedCues-DPUNigTM.js";import"./controllers-DoMZqhdH.js";document.addEventListener("click",t=>{const e=t.target instanceof Element?t.target.closest("a[data-embed-open]"):null;e&&(e.href="/"+location.hash)},!0);
