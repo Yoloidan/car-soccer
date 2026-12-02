@@ -19830,6 +19830,21 @@ const Nd = Yt("car-soccer.bot-settings.v1", () => ({
             }, __vite__mapDeps([0, 1, 2]));
             return a.throwIfAborted(), e()
         }
+    }, {
+        id: "ground-dribble",
+        name: "Ground Dribble",
+        author: "Car Soccer",
+        authorUrl: "https://car-soccer.com",
+        category: "Dribble",
+        description: "10 ground stages: dribble the ball through every gate. No flying, no rings - keep it on the floor.",
+        preview: "/assets/maps/ground-dribble.webp",
+        previewAlt: "A flat green dribble course with gates and cones, seen from above",
+        load: async a => {
+            const {
+                createGroundDribble: e
+            } = await import("./ground-dribble.js");
+            return a.throwIfAborted(), e()
+        }
     }],
     Fk = [];
 let ts = HA;
